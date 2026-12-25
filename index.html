@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Merry Meowmas!</title>
+<style>
+/* A Christmas parcel on ruled paper. All private artwork stays inside the gift. */
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at bottom,#25468b,#07112c 80%);color:#14132a;font:700 17px 'Trebuchet MS',sans-serif}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle,#fff 1px,transparent 2px) 0 0/89px 133px,radial-gradient(circle,#b7eaff 1px,transparent 2px) 0 0/137px 83px;opacity:.55}
+main{width:min(87vw,460px);text-align:center;margin:3em 0;position:relative}
+h1{font:clamp(46px,11vw,78px)/.93 Impact,'Arial Black',sans-serif;font-weight:400;letter-spacing:.01em;text-transform:uppercase;transform:rotate(-6deg);margin:0 0 .55em;color:#ffdb44;paint-order:stroke fill;-webkit-text-stroke:.09em #110e20;filter:drop-shadow(0 5px #110e20) drop-shadow(0 3px white)}
+h1 span{display:block;color:#fff9eb;font-size:.82em}
+form{border:5px solid;border-radius:22px;background:repeating-linear-gradient(#fff9ea 0 30px,#dae2ef 30px 31px);padding:0 7% 1em;box-shadow:0 9px #121023,0 16px #fc3956,0 21px #121023}
+.tag{display:inline-block;transform:translateY(-40%) rotate(4deg);color:white;background:#d91d43;letter-spacing:.12em;font-size:.82em;border:3px solid #14132a;padding:.6em 1em;box-shadow:3px 4px #14132a}
+svg{width:42%;display:block;margin:auto;transform:rotate(-6deg)}
+label{display:block;margin:1em auto .6em}
+input,button{width:100%;padding:.8em;border:3px solid #14132a;border-radius:12px;font:inherit;text-align:center}
+button{background:#ffda44;text-transform:uppercase;box-shadow:0 5px #14132a;cursor:pointer;margin-top:.7em;color:inherit}
+button:hover{background:#67ecd9}button:disabled{cursor:wait}
+p{margin:1em 0 0;font-size:.86em;min-height:1.25em;color:#a81435}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:none;background:#07112c}
+</style>
+<main>
+<h1><span>Merry</span>Meowmas!</h1>
+<form>
+<div class="tag">★ SPECIAL DELIVERY ★</div>
+<svg viewBox="0 0 160 120" aria-hidden="true" stroke="#14132a" stroke-width="4" stroke-linejoin="round">
+<path fill="#fc3956" d="M79 39Q22 37 42 12Q57 -2 79 39Q99 -1 118 13Q135 38 79 39Z"/>
+<path fill="#fd4963" d="M26 51H134V110H26Z"/>
+<path fill="#ff7183" d="M20 36H140V57H20Z"/>
+<path fill="#ffda44" d="M68 36H92V110H68Z"/>
+<g fill="#fff9eb" stroke-width="3"><circle cx="80" cy="76" r="21"/><path fill="#14132a" d="M72 83Q80 66 88 83Q90 89 80 86Q70 89 72 83Z"/>
+<circle cx="69" cy="74" r="2"/><circle cx="76" cy="68" r="2"/><circle cx="85" cy="68" r="2"/><circle cx="91" cy="74" r="2"/></g>
+</svg>
+<label for="key">Enter the secret passphrase</label>
+<input id="key" type="password" required autocomplete="off" spellcheck="false" autocapitalize="off">
+<button type="submit">Unwrap my gift ♥</button>
+<p role="status"></p>
+</form></main>
+<script>
+// The input has no name. The passphrase stays in this tab, never in a URL.
+const field=document.querySelector('input'),button=document.querySelector('button'),notice=document.querySelector('p');
+let parcel;
+document.querySelector('form').onsubmit=async event=>{
+  event.preventDefault();
+  if(button.disabled)return;
+  button.disabled=true;
+  try{
+    if(!parcel){
+      notice.textContent='Fetching your gift…';
+      const res=await fetch('./gift.bin',{cache:'no-store',credentials:'omit'});
+      if(!res.ok)throw Error('Download failed');
+      parcel=new Uint8Array(await res.arrayBuffer());
+    }
+    notice.textContent='Unwrapping…';
+    const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(field.value.trim()),'PBKDF2',false,['deriveKey']);
+    const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:parcel.subarray(0,16),iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['decrypt']);
+    const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:parcel.subarray(16,28)},key,parcel.subarray(28));
+    // Only authenticated game HTML is rendered. Preserve browser-local saves.
+    const game=document.createElement('iframe');
+    game.title='Merry Meowmas!';game.srcdoc=new TextDecoder().decode(data);
+    field.value='';parcel=null;
+    document.body.replaceChildren(game);game.focus();
+  }catch(error){
+    notice.textContent=error.name==='OperationError'?'Couldn’t unlock. Check the passphrase and try again.':'Couldn’t load the gift. Refresh and try again.';
+    button.disabled=false;field.select();
+  }
+};
+</script>
+</html>
